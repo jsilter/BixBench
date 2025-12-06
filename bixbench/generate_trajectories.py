@@ -49,7 +49,7 @@ class TrajectoryGenerator:
     """
 
     def __init__(
-        self, config_path=DEFAULT_CONFIG_PATH, replica_id: int | None = None
+        self, config_path=DEFAULT_CONFIG_PATH, replica_id: int | None = None, max_questions=None,
     ) -> None:
         """
         Initialize the TrajectoryGenerator with config and create necessary directories.
@@ -64,6 +64,7 @@ class TrajectoryGenerator:
         self.config.local_workspace_dir.mkdir(parents=True, exist_ok=True)
         self.config.local_trajectories_dir.mkdir(parents=True, exist_ok=True)
         self.config.local_data_folder.mkdir(parents=True, exist_ok=True)
+        self._max_questions = max_questions
 
     def load_config(self, config_path) -> BixbenchConfig:
         """
@@ -140,6 +141,8 @@ class TrajectoryGenerator:
             List[Dict[str, Any]]: List of processed benchmark questions
         """
         bixbench = datasets.load_dataset(self.config.paths.hf_repo_id, split=self.config.dataset_split).to_list()  # type: ignore[attr-defined]
+        if self._max_questions:
+            bixbench = bixbench[0:self._max_questions]
 
         # Process all capsule data concurrently
         zip_filenames = {question["data_folder"] for question in bixbench}
@@ -484,8 +487,7 @@ def load_mcq(
         question_id=question_id or "Q",
     )
 
-
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser(
         description="Generate trajectories for BixBench tasks"
     )
@@ -501,7 +503,17 @@ if __name__ == "__main__":
         default=None,
         help="Replica ID",
     )
+    parser.add_argument(
+        "--max_questions",
+        type=int,
+        default=None,
+        help="Maximum number of questions to process"
+    )
     args = parser.parse_args()
 
-    generator = TrajectoryGenerator(args.config_file, args.replica_id)
+    generator = TrajectoryGenerator(args.config_file, args.replica_id, max_questions=args.max_questions)
     asyncio.run(generator.run())
+
+
+if __name__ == "__main__":
+    main()
